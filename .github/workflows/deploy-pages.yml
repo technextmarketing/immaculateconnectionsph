@@ -27,31 +27,22 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      # The pages load minified bundles. Rebuilding them here means a push that edited a
-      # stylesheet or script but forgot `python tools/build.py` still ships the change.
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Build bundles
-        run: |
-          pip install --quiet rcssmin==1.2.2
-          python tools/build.py assets
-      # Publish only the public site. README, AUDIT, PRODUCT, tools/, _partials/ and .github/
-      # stay in the repository and are never served.
-      - name: Collect public files
+      # 2 Dec 2026: the website moved to Odoo (www.immaculateconnectionsph.com -> CNAME
+      # immaculate-connections-ph.odoo.com). Wix DNS cannot forward the bare domain, so its
+      # A records stay on GitHub Pages and this deploy only forwards every path to www.
+      # The old static site stays in this repository; revert this commit to serve it again.
+      - name: Build redirect-only site
         run: |
           rm -rf _site && mkdir _site
-          cp *.html _site/
-          cp robots.txt sitemap.xml llms.txt packages.md favicon.ico .nojekyll _site/
-          cp -R assets _site/assets
-          # stop the deploy if a page links to a local file that is not in _site
-          missing=0
-          for ref in $(grep -ohE '(href|src)="[^"#?]+' _site/*.html | sed -E 's/^(href|src)="//' | grep -vE '^(https?:|mailto:|tel:|data:|//)' | sort -u); do
-            [ "$ref" = "./" ] && continue
-            if [ ! -e "_site/$ref" ] && [ ! -e "_site/$ref.html" ]; then echo "missing: $ref"; missing=1; fi
-          done
-          [ "$missing" = 0 ]
+          touch _site/.nojekyll
+          { echo 'User-agent: *'; echo 'Allow: /'; echo 'Sitemap: https://www.immaculateconnectionsph.com/sitemap.xml'; } > _site/robots.txt
+          page='<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Immaculate Connections</title>
+          <link rel="canonical" href="https://www.immaculateconnectionsph.com/">
+          <meta http-equiv="refresh" content="0; url=https://www.immaculateconnectionsph.com/">
+          <script>location.replace("https://www.immaculateconnectionsph.com"+location.pathname+location.search+location.hash)</script>
+          </head><body><p>Moved to <a href="https://www.immaculateconnectionsph.com/">www.immaculateconnectionsph.com</a></p></body></html>'
+          echo "$page" > _site/index.html
+          echo "$page" > _site/404.html
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
